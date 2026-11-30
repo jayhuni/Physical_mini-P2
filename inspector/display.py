@@ -46,6 +46,13 @@ class Display:
         self.labels[track.id] = (txt, GREEN if rec.result == "OK" else RED)
 
     def show(self, frame: np.ndarray, frame_idx: int, res, proc_ms: float) -> None:
+        """그린 화면을 창에 띄운다. d 키로 이진화 마스크 디버그 창을 함께 띄운다."""
+        cv2.imshow("conveyor", self.render(frame, frame_idx, res, proc_ms))
+        if self.debug:
+            cv2.imshow("binary", res.seg.binary)
+
+    def render(self, frame: np.ndarray, frame_idx: int, res, proc_ms: float) -> np.ndarray:
+        """표시용 화면을 그려서 돌려준다(창에 띄우지 않음 → 캡처 도구에서도 재사용)."""
         view = frame.copy()                     # 원본 보호
         h, w = view.shape[:2]
         cal = self.cal
@@ -80,6 +87,4 @@ class Display:
         st = "EMPTY" if res.seg.empty else f"thr {res.seg.threshold:.0f}"
         cv2.putText(view, f"frame {frame_idx}  {st}  {self._ms_avg:.1f}ms", (6, y),
                     FONT, 0.4, WHITE, 1, cv2.LINE_AA)
-        cv2.imshow("conveyor", view)
-        if self.debug:
-            cv2.imshow("binary", res.seg.binary)
+        return view

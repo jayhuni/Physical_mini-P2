@@ -23,17 +23,21 @@ class Calibration:
 
 
 def find_belt_band(grays: list[np.ndarray]) -> tuple[int, int]:
-    """여러 프레임의 행별 중간값 밝기에서 가장 긴 '어두운 띠'를 벨트로 본다.
+    """여러 프레임의 행별 밝기 프로파일에서 가장 긴 '어두운 띠'를 벨트로 본다.
 
-    어두움 기준 = 프로파일 값들에 대한 Otsu 기준.
-    프로파일은 "벨트(약 40)" 무리와 "벨트 밖 회색·레일(약 100~140)" 무리로 나뉘므로
-    Otsu가 그 사이(실측 약 70)를 고른다. 조명 수준이 바뀌어도 기준이 함께 움직인다.
-    부품이 지나가도 프레임 중간값 + 행 중간값을 쓰므로 프로파일이 거의 흔들리지 않는다.
+    프로파일은 "벨트(약 40)" 무리와 "벨트 밖 회색·레일(약 100~140)" 무리로 나뉜다.
+    두 무리의 가운데(실측 약 85)를 기준으로 삼아 조명 수준이 바뀌어도 기준이 함께 움직이게 한다.
+    (값 400개짜리 1열 데이터에서 OpenCV Otsu 는 벨트 무리 안쪽(38~40)을 골라 실패했다.)
     """
     stack = np.stack(grays)
-    prof = np.median(np.median(stack, axis=0), axis=1)  # 길이 = 영상 높이
-    thr, _ = cv2.threshold(np.round(prof).astype(np.uint8).reshape(-1, 1), 0, 255,
-                           cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    # 행마다 "어두운 쪽 분위수"를 쓴다. 밝은 부품이 한 행에 여러 개 늘어서 행의 절반 이상을
+    # 덮어도(앞부분을 자른 영상에서 실제로 발생), 벨트가 조금이라도 보이면 그 행은 어둡게 잡힌다.
+    # 시간 방향으로는 중간값을 써서 조명이 어두워진 프레임 몇 장에 흔들리지 않게 한다.
+    per_frame = np.percentile(stack, C.BELT_ROW_PERCENTILE, axis=2)   # (프레임, 행)
+    prof = np.median(per_frame, axis=0)                               # 길이 = 영상 높이
+    # 어두움 기준 = 프로파일 하위 10%(벨트)와 상위 10%(벨트 밖·레일) 밝기의 가운데.
+    # 벨트가 화면 높이의 30% 이상이고 벨트 밖도 10% 이상이므로 두 분위수가 각 무리를 대표한다.
+    thr = (np.percentile(prof, 10) + np.percentile(prof, 90)) / 2.0
     dark = prof < thr
     best = (0, 0)
     start = None
