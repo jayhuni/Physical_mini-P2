@@ -9,7 +9,9 @@ from dataclasses import dataclass
 import numpy as np
 
 from .calibration import Calibration
+from .classify import decide
 from .logger import Record
+from .measure import measure
 from .segmentation import Segmenter, SegResult
 from .tracker import Tracker, Track
 
@@ -17,8 +19,8 @@ from .tracker import Tracker, Track
 @dataclass
 class FrameOutput:
     seg: SegResult
-    tracks: list            # (Track, Blob | None)
-    records: list[tuple[Track, Record]]
+    tracks: list                                 # (Track, Blob | None)
+    records: list[tuple[Track, Record]]          # 이번 프레임에 기준선을 지난 부품들
 
 
 class Pipeline:
@@ -30,7 +32,19 @@ class Pipeline:
     def process(self, frame_idx: int, gray: np.ndarray) -> FrameOutput:
         seg = self.seg(gray)
         crossed, matched = self.tracker.update(seg.blobs)
+
+        # 아직 기록 전인 트랙만 측정값을 쌓는다. 화면 끝에 걸려 잘린 덩어리는 측정에서 뺀다.
+        for t, b in matched:
+            if b is None or b.touches_border:
+                continue
+            if t.crossed and t not in crossed:
+                continue
+            smp = measure(gray, b, seg.belt_level, self.cal.mm_per_px, speed=t.last_dx)
+            if smp is not None:
+                t.samples.append(smp)
+
         records = []
         for t in crossed:
-            records.append((t, Record(frame_idx, "UNKNOWN", 0.0, 0.0, "OK", "NONE")))
+            typ, length, width, result, defect = decide(t.samples)
+            records.append((t, Record(frame_idx, typ, length, width, result, defect)))
         return FrameOutput(seg, matched, records)
