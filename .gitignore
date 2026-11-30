@@ -1,0 +1,13 @@
+# 로컬 작업 지침 (깃에 올리지 않음)
+CLAUDE.md
+.claude/
+
+# 과제 자료: 영상·정답·문제지는 저장소에 올리지 않는다
+data/
+*.pdf
+
+# 출력·캐시
+results/*.csv
+__pycache__/
+*.pyc
+.venv/
