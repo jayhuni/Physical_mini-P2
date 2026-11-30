@@ -10,11 +10,14 @@
 
 사용:
     python tools/evaluate.py results/practice_log.csv data/conveyor_practice_answer.csv
+    # 변형 영상(tools/make_variants.py) 채점: 정답 시각을 t' = t × scale + offset 으로 바꾼다
+    python tools/evaluate.py res.csv answer.csv --time-scale 0.5
+    python tools/evaluate.py res.csv answer.csv --time-offset -3
 """
 from __future__ import annotations
 
+import argparse
 import csv
-import sys
 
 MATCH_S = 0.5
 
@@ -48,9 +51,17 @@ def match(ans: list[dict], res: list[dict]) -> list[tuple[int, int]]:
 
 
 def main() -> None:
-    if len(sys.argv) != 3:
-        raise SystemExit(__doc__)
-    res, ans = load(sys.argv[1]), load(sys.argv[2])
+    ap = argparse.ArgumentParser(usage=__doc__)
+    ap.add_argument("result")
+    ap.add_argument("answer")
+    ap.add_argument("--time-scale", type=float, default=1.0)
+    ap.add_argument("--time-offset", type=float, default=0.0)
+    args = ap.parse_args()
+    res, ans = load(args.result), load(args.answer)
+    for a in ans:
+        a["time_s"] = a["time_s"] * args.time_scale + args.time_offset
+    # 잘라 낸 구간(시각이 0 이전)에 지나간 부품은 정답에서 뺀다
+    ans = [a for a in ans if a["time_s"] >= 0.0]
     pairs = match(ans, res)
     n = len(ans)
     tp = len(pairs)
