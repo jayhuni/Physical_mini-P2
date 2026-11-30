@@ -11,3 +11,5 @@ results/*.csv
 __pycache__/
 *.pyc
 .venv/
+# 제출물: 연습 영상 결과 CSV 는 올린다
+!results/practice_log.csv
